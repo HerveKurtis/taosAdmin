@@ -69,18 +69,20 @@ function watchAuth(dotnetRef) {
 }
 
 // --- Firestore ---
+// L'id du document passe EN DERNIER : un champ `id` glissé dans les données ne doit jamais
+// remplacer le vrai (sinon « supprimer » viserait un autre document).
 async function getAll(col) {
   const snap = await getDocs(collection(db, col));
-  return snap.docs.map(d => ({ id: d.id, ...fromFirestore(d.data()) }));
+  return snap.docs.map(d => ({ ...fromFirestore(d.data()), id: d.id }));
 }
 async function getOne(col, id) {
   const snap = await getDoc(doc(db, col, id));
-  return snap.exists() ? ({ id: snap.id, ...fromFirestore(snap.data()) }) : null;
+  return snap.exists() ? ({ ...fromFirestore(snap.data()), id: snap.id }) : null;
 }
 async function queryByField(col, field, value) {
   const q = query(collection(db, col), where(field, "==", value));
   const snap = await getDocs(q);
-  return snap.docs.map(d => ({ id: d.id, ...fromFirestore(d.data()) }));
+  return snap.docs.map(d => ({ ...fromFirestore(d.data()), id: d.id }));
 }
 async function setOne(col, id, data) {
   const { id: _ignore, ...rest } = data; // never store `id` field inside the doc

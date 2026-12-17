@@ -29,6 +29,8 @@ service cloud.firestore {
         allow read:   if isSelf(uid) || isManager();
         allow create: if (isSelf(uid) || isManager())
                       && request.resource.data.uploadedBy == request.auth.uid
+                      && request.resource.data.keys().hasOnly(
+                           ['name', 'path', 'size', 'contentType', 'uploadedAt', 'uploadedBy'])
                       && request.resource.data.path.matches('documents/' + uid + '/[0-9]+-[^/]+');
         allow update: if false;
         allow delete: if isManager()

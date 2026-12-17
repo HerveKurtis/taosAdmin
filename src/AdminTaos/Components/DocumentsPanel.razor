@@ -4,13 +4,13 @@
 
 <div class="lab">@Title</div>
 <div class="panel">
-    @if (Account.Documents.Count == 0)
+    @if (Docs.Count == 0)
     {
         <p class="sub" style="margin:0">Aucun document pour l'instant.</p>
     }
     else
     {
-        @foreach (var d in Account.Documents.OrderByDescending(x => x.UploadedAt))
+        @foreach (var d in Docs.OrderByDescending(x => x.UploadedAt))
         {
             <div class="field doc-row">
                 <span class="doc-meta">
@@ -56,9 +56,18 @@
     // (un contrat déposé par l'admin reste). Même règle côté Storage.
     bool CanDelete(StaffDocument d) => IsAdmin || d.UploadedBy == Me;
 
+    // La liste vit dans la fiche, que la personne peut réécrire elle-même : on n'affiche, n'ouvre
+    // et ne supprime que ce qui est réellement rangé dans SON dossier. Sinon un chemin vers le
+    // fichier d'un collègue ferait supprimer ce fichier par l'admin.
+    List<StaffDocument> Docs => Account.Documents.Where(BelongsHere).ToList();
+    bool BelongsHere(StaffDocument d) =>
+        d.Path.StartsWith($"documents/{Account.Id}/", StringComparison.Ordinal)
+        && d.Path.IndexOf('/', $"documents/{Account.Id}/".Length) < 0
+        && !d.Path.Contains("..");
+
     protected override async Task OnInitializedAsync()
     {
-        foreach (var d in Account.Documents) await ResolveUrl(d);
+        foreach (var d in Docs) await ResolveUrl(d);
     }
 
     async Task ResolveUrl(StaffDocument d)
@@ -85,6 +94,7 @@
 
     async Task Delete(StaffDocument d)
     {
+        if (!BelongsHere(d)) return;
         _err = null; _busy = true;
         try
         {

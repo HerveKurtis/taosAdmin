@@ -146,4 +146,20 @@ public class StaffFilesTests : BunitContext
 
         Assert.Empty((await db.GetAccountAsync("acc-f"))!.Documents);
     }
+
+    [Fact]
+    public async Task A_document_pointing_outside_the_persons_folder_is_ignored()
+    {
+        // La personne écrit elle-même sa fiche : elle pourrait y glisser le chemin du fichier
+        // d'un collègue, pour que l'admin le supprime en croyant supprimer le sien.
+        var who = Collaborateur();
+        who.Documents = new() {
+            new StaffDocument { Name = "piege.pdf", Path = "documents/acc-autre/contrat.pdf", UploadedBy = "acc-f" },
+            new StaffDocument { Name = "remonte.pdf", Path = "documents/acc-f/../acc-autre/x.pdf", UploadedBy = "acc-f" } };
+        await SignIn(Admin(), who);
+        var cut = Detail("acc-f");
+
+        Assert.Empty(cut.FindAll(".doc-row"));
+        Assert.Empty(_storage.Deleted);
+    }
 }

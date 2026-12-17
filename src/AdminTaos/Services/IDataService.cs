@@ -11,6 +11,11 @@ public interface IDataService
     Task<Account> CreateAccountAsync(Account a);
     Task UpdateAccountAsync(Account a);
 
+    // Documents d'une personne — /accounts/{accountId}/documents
+    Task<List<StaffDocument>> GetDocumentsAsync(string accountId);
+    Task AddDocumentAsync(string accountId, StaffDocument d);
+    Task RemoveDocumentAsync(string accountId, string documentId);
+
     // Profiles — fiche partagée, lisible par tout compte actif
     Task<List<Profile>> GetProfilesAsync();
     Task UpsertProfileAsync(Profile p);

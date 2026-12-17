@@ -21,6 +21,19 @@ service cloud.firestore {
                         && request.resource.data.type   == resource.data.type
                         && request.resource.data.status == resource.data.status);
       allow delete: if isManager();
+
+      // Documents de la personne, rangés à part de la fiche : elle peut réécrire sa fiche,
+      // pas cette liste. Chacun dépose en son nom, dans le dossier Storage de la personne ;
+      // la personne ne retire que ce qu'elle a déposé, l'admin retire tout. Pas de modification.
+      match /documents/{docId} {
+        allow read:   if isSelf(uid) || isManager();
+        allow create: if (isSelf(uid) || isManager())
+                      && request.resource.data.uploadedBy == request.auth.uid
+                      && request.resource.data.path.matches('documents/' + uid + '/[0-9]+-[^/]+');
+        allow update: if false;
+        allow delete: if isManager()
+                      || (isSelf(uid) && resource.data.uploadedBy == request.auth.uid);
+      }
     }
 
     // ---------- Profiles ----------

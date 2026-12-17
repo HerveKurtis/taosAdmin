@@ -4,13 +4,13 @@
 
 <div class="lab">@Title</div>
 <div class="panel">
-    @if (Docs.Count == 0)
+    @if (_docs.Count == 0)
     {
         <p class="sub" style="margin:0">Aucun document pour l'instant.</p>
     }
     else
     {
-        @foreach (var d in Docs.OrderByDescending(x => x.UploadedAt))
+        @foreach (var d in _docs.OrderByDescending(x => x.UploadedAt))
         {
             <div class="field doc-row">
                 <span class="doc-meta">
@@ -46,6 +46,7 @@
     [Parameter] public EventCallback OnSaved { get; set; }
 
     readonly Dictionary<string, string> _urls = new();
+    List<StaffDocument> _docs = new();
     bool _busy;
     string? _err;
 
@@ -56,10 +57,8 @@
     // (un contrat déposé par l'admin reste). Même règle côté Storage.
     bool CanDelete(StaffDocument d) => IsAdmin || d.UploadedBy == Me;
 
-    // La liste vit dans la fiche, que la personne peut réécrire elle-même : on n'affiche, n'ouvre
-    // et ne supprime que ce qui est réellement rangé dans SON dossier. Sinon un chemin vers le
-    // fichier d'un collègue ferait supprimer ce fichier par l'admin.
-    List<StaffDocument> Docs => Account.Documents.Where(BelongsHere).ToList();
+    // Les règles Firestore refusent déjà un chemin hors du dossier de la personne ; on revérifie
+    // ici, car un chemin vers le fichier d'un collègue ferait supprimer ce fichier par l'admin.
     bool BelongsHere(StaffDocument d) =>
         d.Path.StartsWith($"documents/{Account.Id}/", StringComparison.Ordinal)
         && d.Path.IndexOf('/', $"documents/{Account.Id}/".Length) < 0
@@ -67,7 +66,8 @@
 
     protected override async Task OnInitializedAsync()
     {
-        foreach (var d in Docs) await ResolveUrl(d);
+        _docs = (await Data.GetDocumentsAsync(Account.Id)).Where(BelongsHere).ToList();
+        foreach (var d in _docs) await ResolveUrl(d);
     }
 
     async Task ResolveUrl(StaffDocument d)
@@ -83,8 +83,8 @@
         {
             var d = await Storage.PickAndUploadDocumentAsync(Account.Id, Me);
             if (d is null) return;
-            Account.Documents.Add(d);
-            await Data.UpdateAccountAsync(Account);
+            await Data.AddDocumentAsync(Account.Id, d);
+            _docs.Add(d);
             await ResolveUrl(d);
             await OnSaved.InvokeAsync();
         }
@@ -99,9 +99,9 @@
         try
         {
             await Storage.DeleteDocumentAsync(d.Path);
-            Account.Documents.Remove(d);
+            await Data.RemoveDocumentAsync(Account.Id, d.Id);
+            _docs.Remove(d);
             _urls.Remove(d.Path);
-            await Data.UpdateAccountAsync(Account);
             await OnSaved.InvokeAsync();
         }
         catch (Exception ex) { _err = string.IsNullOrWhiteSpace(ex.Message) ? "Suppression impossible" : ex.Message; }

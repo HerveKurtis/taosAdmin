@@ -10,6 +10,7 @@ public class InMemoryDataService : IDataService
     private readonly List<Assignment> _assignments;
     private readonly List<Timesheet> _timesheets;
     private readonly List<Profile> _profiles;
+    private readonly Dictionary<string, List<StaffDocument>> _documents = new();
 
     public InMemoryDataService()
     {
@@ -29,6 +30,21 @@ public class InMemoryDataService : IDataService
     {
         var i = _accounts.FindIndex(x => x.Id == a.Id);
         if (i >= 0) _accounts[i] = a;
+        return Task.CompletedTask;
+    }
+
+    public Task<List<StaffDocument>> GetDocumentsAsync(string accountId) =>
+        Done(_documents.GetValueOrDefault(accountId)?.ToList() ?? new());
+    public Task AddDocumentAsync(string accountId, StaffDocument d)
+    {
+        if (!_documents.TryGetValue(accountId, out var list)) _documents[accountId] = list = new();
+        list.RemoveAll(x => x.Id == d.Id);
+        list.Add(d);
+        return Task.CompletedTask;
+    }
+    public Task RemoveDocumentAsync(string accountId, string documentId)
+    {
+        _documents.GetValueOrDefault(accountId)?.RemoveAll(x => x.Id == documentId);
         return Task.CompletedTask;
     }
 

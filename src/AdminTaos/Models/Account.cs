@@ -16,6 +16,5 @@ public class Account
     public string? TopSize { get; set; }
     public string? BottomSize { get; set; }
     public string? ShoeSize { get; set; }
-    public List<StaffDocument> Documents { get; set; } = new();
     public DateTime CreatedAt { get; set; } = DateTime.Now;
 }

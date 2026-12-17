@@ -51,6 +51,12 @@ public class FirestoreDataService : IDataService
     public async Task<Account>  CreateAccountAsync(Account a)      { await SetAsync("accounts", a.Id, a); return a; }
     public Task                 UpdateAccountAsync(Account a)      => SetAsync("accounts", a.Id, a);
 
+    // --- Documents (sous-collection de la fiche) ---
+    static string DocsOf(string accountId) => $"accounts/{accountId}/documents";
+    public Task<List<StaffDocument>> GetDocumentsAsync(string accountId) => GetAllAsync<StaffDocument>(DocsOf(accountId));
+    public Task AddDocumentAsync(string accountId, StaffDocument d)       => SetAsync(DocsOf(accountId), d.Id, d);
+    public Task RemoveDocumentAsync(string accountId, string documentId)  => DeleteAsync(DocsOf(accountId), documentId);
+
     // ---------- Profiles ----------
     public Task<List<Profile>> GetProfilesAsync()                   => GetAllAsync<Profile>("profiles");
     public Task                UpsertProfileAsync(Profile p)        => SetAsync("profiles", p.Id, p);

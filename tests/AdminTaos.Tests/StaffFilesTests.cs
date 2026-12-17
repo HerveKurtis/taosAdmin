@@ -87,8 +87,7 @@ public class StaffFilesTests : BunitContext
         _storage.NextUpload = Doc("contrat.pdf", "");
         cut.Find("button.doc-upload").Click();
 
-        var saved = (await db.GetAccountAsync("acc-f"))!;
-        var d = Assert.Single(saved.Documents);
+        var d = Assert.Single(await db.GetDocumentsAsync("acc-f"));
         Assert.Equal("contrat.pdf", d.Name);
         Assert.Equal("acc-adm2", d.UploadedBy);
         cut.WaitForAssertion(() =>
@@ -105,16 +104,15 @@ public class StaffFilesTests : BunitContext
         _storage.NextUpload = Doc("carte-id.jpg", "");
         cut.Find("button.doc-upload").Click();
 
-        var saved = (await db.GetAccountAsync("acc-f"))!;
-        Assert.Equal("carte-id.jpg", Assert.Single(saved.Documents).Name);
+        Assert.Equal("carte-id.jpg", Assert.Single(await db.GetDocumentsAsync("acc-f")).Name);
     }
 
     [Fact]
     public async Task Collaborateur_cannot_delete_a_file_the_admin_dropped()
     {
-        var who = Collaborateur();
-        who.Documents = new() { Doc("contrat.pdf", "acc-adm2"), Doc("moi.pdf", "acc-f") };
-        await SignIn(who);
+        var db = await SignIn(Collaborateur());
+        await db.AddDocumentAsync("acc-f", Doc("contrat.pdf", "acc-adm2"));
+        await db.AddDocumentAsync("acc-f", Doc("moi.pdf", "acc-f"));
         var cut = Render<AdminTaos.Pages.Employee.EProfile>();
 
         var rows = cut.FindAll(".doc-row");
@@ -125,14 +123,13 @@ public class StaffFilesTests : BunitContext
     [Fact]
     public async Task Admin_deletes_a_file()
     {
-        var who = Collaborateur();
-        who.Documents = new() { Doc("moi.pdf", "acc-f") };
-        var db = await SignIn(Admin(), who);
+        var db = await SignIn(Admin(), Collaborateur());
+        await db.AddDocumentAsync("acc-f", Doc("moi.pdf", "acc-f"));
         var cut = Detail("acc-f");
 
         cut.Find("button.doc-delete").Click();
 
-        Assert.Empty((await db.GetAccountAsync("acc-f"))!.Documents);
+        Assert.Empty(await db.GetDocumentsAsync("acc-f"));
         Assert.Equal(new[] { "documents/acc-f/moi.pdf" }, _storage.Deleted);
     }
 
@@ -144,19 +141,17 @@ public class StaffFilesTests : BunitContext
 
         cut.Find("button.doc-upload").Click();
 
-        Assert.Empty((await db.GetAccountAsync("acc-f"))!.Documents);
+        Assert.Empty(await db.GetDocumentsAsync("acc-f"));
     }
 
     [Fact]
     public async Task A_document_pointing_outside_the_persons_folder_is_ignored()
     {
-        // La personne écrit elle-même sa fiche : elle pourrait y glisser le chemin du fichier
+        // Filet de sécurité si une entrée passait malgré les règles : on pourrait y glisser le chemin du fichier
         // d'un collègue, pour que l'admin le supprime en croyant supprimer le sien.
-        var who = Collaborateur();
-        who.Documents = new() {
-            new StaffDocument { Name = "piege.pdf", Path = "documents/acc-autre/contrat.pdf", UploadedBy = "acc-f" },
-            new StaffDocument { Name = "remonte.pdf", Path = "documents/acc-f/../acc-autre/x.pdf", UploadedBy = "acc-f" } };
-        await SignIn(Admin(), who);
+        var db = await SignIn(Admin(), Collaborateur());
+        await db.AddDocumentAsync("acc-f", new StaffDocument { Name = "piege.pdf", Path = "documents/acc-autre/contrat.pdf", UploadedBy = "acc-f" });
+        await db.AddDocumentAsync("acc-f", new StaffDocument { Name = "remonte.pdf", Path = "documents/acc-f/../acc-autre/x.pdf", UploadedBy = "acc-f" });
         var cut = Detail("acc-f");
 
         Assert.Empty(cut.FindAll(".doc-row"));

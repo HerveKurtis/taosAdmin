@@ -1,0 +1,43 @@
+@inject IDataService Data
+
+<div class="lab">@Title</div>
+<div class="panel">
+    <div class="field"><span>Haut (t-shirt, veste)</span>
+        <input class="sz-top" @bind="_top" placeholder="S, M, L, XL…" /></div>
+    <div class="field"><span>Pantalon</span>
+        <input class="sz-bottom" @bind="_bottom" placeholder="38, 40, M ou 32/34" /></div>
+    <div class="field"><span>Chaussures</span>
+        <input class="sz-shoe" inputmode="decimal" @bind="_shoe" placeholder="42" /></div>
+
+    @if (_saved) { <p class="pill ok" style="display:block;margin-top:10px">Tailles enregistrées</p> }
+
+    <button class="btn primary block sz-save" style="margin-top:12px" @onclick="Save">Enregistrer les tailles</button>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Account Account { get; set; } = default!;
+    [Parameter] public string Title { get; set; } = "Tailles de vêtements";
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    string? _top, _bottom, _shoe;
+    bool _saved;
+
+    protected override void OnInitialized()
+    {
+        _top = Account.TopSize;
+        _bottom = Account.BottomSize;
+        _shoe = Account.ShoeSize;
+    }
+
+    async Task Save()
+    {
+        Account.TopSize = Blank(_top);
+        Account.BottomSize = Blank(_bottom);
+        Account.ShoeSize = Blank(_shoe);
+        await Data.UpdateAccountAsync(Account);
+        _saved = true;
+        await OnSaved.InvokeAsync();
+    }
+
+    static string? Blank(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
+}

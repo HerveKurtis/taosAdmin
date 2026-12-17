@@ -21,6 +21,7 @@ public class AccountLifecycleTests : BunitContext
         var auth = new AuthState(fake, db);
         await auth.LoginAsync("manager@taos.be", "pwd");
         Services.AddSingleton<IDataService>(db);
+        Services.AddSingleton<IStorageClient>(new FakeStorageClient());
         Services.AddSingleton(auth);
         return db;
     }

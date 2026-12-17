@@ -27,6 +27,9 @@ else
         <div class="field"><span>IBAN</span><b>@(_a.Iban ?? "—")</b></div>
     </div>
 
+    <SizesPanel Account="_a" />
+    <DocumentsPanel Account="_a" />
+
     @if (_a.Status == AccountStatus.Pending)
     {
         <div class="lab">Valider l'inscription</div>

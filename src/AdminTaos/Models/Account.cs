@@ -12,5 +12,10 @@ public class Account
     public string? Phone { get; set; }
     public string? PostalAddress { get; set; }
     public string? Iban { get; set; }
+    // Tailles de vêtements, en texte libre : « M », « 40 », « 32/34 », « 42,5 »…
+    public string? TopSize { get; set; }
+    public string? BottomSize { get; set; }
+    public string? ShoeSize { get; set; }
+    public List<StaffDocument> Documents { get; set; } = new();
     public DateTime CreatedAt { get; set; } = DateTime.Now;
 }

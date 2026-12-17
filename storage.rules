@@ -1,12 +1,28 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
+    function isAdmin() {
+      let me = firestore.get(/databases/(default)/documents/accounts/$(request.auth.uid)).data;
+      return me.type == "Manager" && me.status == "Active";
+    }
+
     match /avatars/{filename} {
       allow read:  if request.auth != null;
       allow write: if request.auth != null
                    && filename == request.auth.uid + ".jpg"
                    && request.resource.size < 2 * 1024 * 1024
                    && request.resource.contentType.matches('image/.*');
+    }
+
+    // Documents d'une personne (contrat, pièce d'identité…) : elle-même et les admins, personne d'autre.
+    // La personne ne supprime que ce qu'elle a déposé ; un document déposé par l'admin reste.
+    match /documents/{uid}/{file} {
+      allow read:   if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow create: if request.auth != null && (request.auth.uid == uid || isAdmin())
+                    && request.resource.size < 20 * 1024 * 1024
+                    && request.resource.metadata.uploadedBy == request.auth.uid;
+      allow delete: if request.auth != null
+                    && (isAdmin() || (request.auth.uid == uid && resource.metadata.uploadedBy == request.auth.uid));
     }
   }
 }

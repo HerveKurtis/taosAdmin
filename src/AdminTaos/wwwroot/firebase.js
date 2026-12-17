@@ -11,7 +11,7 @@ import {
   collection, getDocs, query, where, Timestamp
 } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 import {
-  getStorage, ref as storageRef, uploadBytes, getDownloadURL
+  getStorage, ref as storageRef, uploadBytes, getDownloadURL, deleteObject
 } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-storage.js";
 
 import { firebaseConfig } from "./firebase-config.js";
@@ -164,9 +164,30 @@ function compressToJpeg(file, max, q) {
   });
 }
 
+// --- Storage : documents d'une personne (tout type de fichier) ---
+const MAX_DOC = 20 * 1024 * 1024;
+async function pickAndUploadDocument(ownerId, uploaderId) {
+  const f = await window.taosFiles.pick();
+  if (!f) return null;
+  if (f.size > MAX_DOC) throw window.taosFiles.tooBig(f, MAX_DOC);
+  const safe = f.name.replace(/[\/\\#?\[\]*]/g, "_");
+  const path = `documents/${ownerId}/${Date.now()}-${safe}`;
+  await uploadBytes(storageRef(st, path), f, {
+    contentType: f.type || "application/octet-stream",
+    customMetadata: { uploadedBy: uploaderId }
+  });
+  return { name: f.name, path, size: f.size, contentType: f.type || null,
+           uploadedAt: new Date().toISOString(), uploadedBy: uploaderId };
+}
+async function documentUrl(path)    { return await getDownloadURL(storageRef(st, path)); }
+async function deleteDocument(path) {
+  try { await deleteObject(storageRef(st, path)); }
+  catch (e) { if (e && e.code !== "storage/object-not-found") throw e; }
+}
+
 // --- Expose to Blazor ---
 window.taos = {
   login, register, logout, currentUid, watchAuth,
   getAll, getOne, queryByField, setOne, updateOne, deleteOne,
-  pickAndUploadAvatar
+  pickAndUploadAvatar, pickAndUploadDocument, documentUrl, deleteDocument
 };

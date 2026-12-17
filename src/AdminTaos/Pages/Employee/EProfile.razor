@@ -33,6 +33,8 @@
 @if (Auth.CurrentUser is not null)
 {
     <ProfileInfoPanel Account="Auth.CurrentUser" OnSaved="@(() => Auth.Refresh())" />
+    <SizesPanel Account="Auth.CurrentUser" Title="Mes tailles de vêtements" OnSaved="@(() => Auth.Refresh())" />
+    <DocumentsPanel Account="Auth.CurrentUser" Title="Mes documents" OnSaved="@(() => Auth.Refresh())" />
 }
 
 <button class="btn ghost" style="margin-top:16px" @onclick="Logout">Se déconnecter</button>

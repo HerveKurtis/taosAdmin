@@ -17,6 +17,7 @@ public class TeamListTests : BunitContext
     {
         var db = new InMemoryDataService();
         Services.AddSingleton<IDataService>(db);
+        Services.AddSingleton<IStorageClient>(new FakeStorageClient());
         return db;
     }
 

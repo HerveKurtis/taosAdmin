@@ -1,0 +1,105 @@
+@inject IDataService Data
+@inject IStorageClient Storage
+@inject AuthState Auth
+
+<div class="lab">@Title</div>
+<div class="panel">
+    @if (Account.Documents.Count == 0)
+    {
+        <p class="sub" style="margin:0">Aucun document pour l'instant.</p>
+    }
+    else
+    {
+        @foreach (var d in Account.Documents.OrderByDescending(x => x.UploadedAt))
+        {
+            <div class="field doc-row">
+                <span class="doc-meta">
+                    @if (_urls.TryGetValue(d.Path, out var url))
+                    {
+                        <a class="doc-link" href="@url" target="_blank" rel="noopener">@d.Name</a>
+                    }
+                    else
+                    {
+                        <b>@d.Name</b>
+                    }
+                    <small>@SizeLabel(d.Size) · @d.UploadedAt.ToString("dd/MM/yyyy")</small>
+                </span>
+                @if (CanDelete(d))
+                {
+                    <button class="btn ghost doc-delete" disabled="@_busy" @onclick="() => Delete(d)">Supprimer</button>
+                }
+            </div>
+        }
+    }
+
+    @if (_err is not null) { <p class="pill bad" style="display:block;margin-top:10px">@_err</p> }
+
+    <button class="btn ghost block doc-upload" style="margin-top:12px" disabled="@_busy" @onclick="Upload">
+        @(_busy ? "Envoi en cours…" : "Déposer un fichier")
+    </button>
+    <p class="sub" style="margin:6px 0 0;font-size:12px">Tout type de fichier, 20 Mo maximum.</p>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Account Account { get; set; } = default!;
+    [Parameter] public string Title { get; set; } = "Documents";
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    readonly Dictionary<string, string> _urls = new();
+    bool _busy;
+    string? _err;
+
+    string Me => Auth.CurrentUser?.Id ?? "";
+    bool IsAdmin => Auth.CurrentUser?.Type == AccountType.Manager;
+
+    // L'admin gère tout ; la personne ne retire que ce qu'elle a elle-même déposé
+    // (un contrat déposé par l'admin reste). Même règle côté Storage.
+    bool CanDelete(StaffDocument d) => IsAdmin || d.UploadedBy == Me;
+
+    protected override async Task OnInitializedAsync()
+    {
+        foreach (var d in Account.Documents) await ResolveUrl(d);
+    }
+
+    async Task ResolveUrl(StaffDocument d)
+    {
+        try { _urls[d.Path] = await Storage.GetDocumentUrlAsync(d.Path); }
+        catch { /* fichier introuvable : le nom reste affiché, sans lien */ }
+    }
+
+    async Task Upload()
+    {
+        _err = null; _busy = true;
+        try
+        {
+            var d = await Storage.PickAndUploadDocumentAsync(Account.Id, Me);
+            if (d is null) return;
+            Account.Documents.Add(d);
+            await Data.UpdateAccountAsync(Account);
+            await ResolveUrl(d);
+            await OnSaved.InvokeAsync();
+        }
+        catch (Exception ex) { _err = string.IsNullOrWhiteSpace(ex.Message) ? "Échec de l'envoi" : ex.Message; }
+        finally { _busy = false; }
+    }
+
+    async Task Delete(StaffDocument d)
+    {
+        _err = null; _busy = true;
+        try
+        {
+            await Storage.DeleteDocumentAsync(d.Path);
+            Account.Documents.Remove(d);
+            _urls.Remove(d.Path);
+            await Data.UpdateAccountAsync(Account);
+            await OnSaved.InvokeAsync();
+        }
+        catch (Exception ex) { _err = string.IsNullOrWhiteSpace(ex.Message) ? "Suppression impossible" : ex.Message; }
+        finally { _busy = false; }
+    }
+
+    static string SizeLabel(long b) => b switch {
+        < 1024 => $"{b} o",
+        < 1024 * 1024 => $"{b / 1024.0:0} Ko",
+        _ => $"{b / 1048576.0:0.0} Mo" };
+}

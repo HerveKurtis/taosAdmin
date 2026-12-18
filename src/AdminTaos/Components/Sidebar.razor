@@ -8,6 +8,13 @@
     <nav>
         @foreach (var i in Items)
         {
+            @if (i.External)
+            {
+                <a class="nav nav-guests" href="@i.Href" target="_blank" rel="noopener noreferrer">
+                    <span class="i">@Ico(i.Icon)</span><span class="lbl">@i.Label</span>
+                </a>
+                continue;
+            }
             <NavLink class="nav" href="@i.Href" Match="@(i.Href.Length<=2?NavLinkMatch.All:NavLinkMatch.Prefix)"
                      @onclick="OnNavigate">
                 <span class="i">@Ico(i.Icon)</span><span class="lbl">@i.Label</span>
@@ -38,7 +45,11 @@
 </aside>
 
 @code {
-    public record NavItem(string Href, string Icon, string Label);
+    public record NavItem(string Href, string Icon, string Label, bool External = false);
+
+    // Liste des invités : application Google Apps Script, ouverte dans un nouvel onglet.
+    const string GuestListUrl = "https://script.google.com/macros/s/AKfycbzEImICKGA3_Eye-7mR7RtwzP5eRo3nKxUwyFduTiabO4FqelkTQvXaFPnWPO-OVWWPOQ/exec";
+    static readonly NavItem GuestList = new(GuestListUrl, "list", "Liste invités", External: true);
     [Parameter] public EventCallback OnNavigate { get; set; }
 
     string RoleLabel => Auth.CurrentUser?.Type == AccountType.Manager ? "Admin" : "Collaborateur";
@@ -53,13 +64,13 @@
               new("/m","dashboard","Tableau de bord"), new("/m/events","calendar","Events"),
               new("/m/team","users","Équipe"), new("/m/timesheets","clipboard","Timesheets"),
               new("/m/roles","tag","Rôles métier"), new("/m/profile","user","Profil"),
-              new("/m/aide","help","Aide"),
+              GuestList, new("/m/aide","help","Aide"),
           }
         : new()
           {
               new("/e","dashboard","Tableau de bord"), new("/e/events","calendar","Events"),
               new("/e/hours","clock","Mes heures"), new("/e/profile","user","Profil"),
-              new("/e/aide","help","Aide"),
+              GuestList, new("/e/aide","help","Aide"),
           };
 
     int _pendingAccounts, _pendingTimesheets, _joinRequests;
@@ -148,6 +159,10 @@
             case "user":
                 <circle cx="12" cy="8" r="4"></circle>
                 <path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"></path>
+                break;
+            case "list":
+                <path d="M8 6h13M8 12h13M8 18h13"></path>
+                <path d="M3 6h.01M3 12h.01M3 18h.01"></path>
                 break;
             case "logout":
                 <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
